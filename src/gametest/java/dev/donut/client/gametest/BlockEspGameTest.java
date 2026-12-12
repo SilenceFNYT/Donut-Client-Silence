@@ -20,6 +20,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import org.slf4j.LoggerFactory;
 
@@ -63,6 +64,19 @@ public final class BlockEspGameTest implements FabricClientGameTest {
                 return Set.copyOf(result);
             });
             LoggerFactory.getLogger("Donut/BlockESPTest").info("Fresh vanilla comparison: {} target ores across 9 negative-coordinate chunks", expected.size());
+
+            // Nether predictions must come from the Nether generator, not the scratch Overworld.
+            try (var netherGenerator = new VanillaOreGenerator(BlockEspSettings.parseSeed(config.blockEsp.seed),
+                    scratch.resolve("nether-validation"))) {
+                Set<OreMarker> expectedNether = server.computeOnServer(mc -> {
+                    var nether = mc.getLevel(Level.NETHER);
+                    require(nether != null, "Test Nether dimension was not created");
+                    return Set.copyOf(VanillaOreGenerator.findOres(nether.getChunk(-1, 0)));
+                });
+                Set<OreMarker> predictedNether = Set.copyOf(netherGenerator.predict(-1, 0, Level.NETHER));
+                require(predictedNether.equals(expectedNether),
+                        "Nether seed prediction disagrees with fresh vanilla Nether chunk");
+            }
             context.runOnClient(mc -> config.blockEsp.enabled = true);
             context.waitFor(mc -> {
                 require(!scanner.status().startsWith("Prediction failed"), scanner.status());
