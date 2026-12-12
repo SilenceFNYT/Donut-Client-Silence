@@ -1360,6 +1360,8 @@ public final class DonutScreen extends Screen {
         colorRow(g, "Emerald color", 0, () -> value.emeraldColor, next -> value.emeraldColor = next);
         settingToggle(g, "coal", "Deepslate coal", 0, () -> value.coal, () -> value.coal = !value.coal);
         colorRow(g, "Coal color", 0, () -> value.coalColor, next -> value.coalColor = next);
+        settingToggle(g, "ancientDebris", "Ancient debris (Nether)", 0, () -> value.ancientDebris, () -> value.ancientDebris = !value.ancientDebris);
+        colorRow(g, "Ancient debris color", 0, () -> value.ancientDebrisColor, next -> value.ancientDebrisColor = next);
         section(g, "Display", 0);
         slider(g, "radius", "Prediction radius", 0, () -> value.radius, next -> value.radius = (int) next, 1, 8, 1, " chunks");
         slider(g, "opacity", "Opacity", 0, () -> value.opacity, next -> value.opacity = (int) next, 0, 255, 1, "");
@@ -1373,7 +1375,7 @@ public final class DonutScreen extends Screen {
             if (current != null) current.rescan();
         });
         settingsCursor += s(44);
-        help(g, "Predicts original ore positions in the Overworld. Match the version that generated the chunks. Ores may already be mined; larger radii take longer.");
+        help(g, "Predicts original ore positions in the Overworld and Ancient Debris in the Nether. Match the version that generated the chunks. Ores may already be mined; larger radii take longer.");
     }
 
     private void drawPlayerEspSettings(GuiGraphics g) {
