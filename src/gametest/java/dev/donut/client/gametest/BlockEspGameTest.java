@@ -84,6 +84,9 @@ public final class BlockEspGameTest implements FabricClientGameTest {
                 require(hits.contains(new OreMarker(emerald, OreMarker.Kind.EMERALD)), "Missing deepslate emerald below Y=0");
                 require(hits.contains(new OreMarker(coal, OreMarker.Kind.COAL)), "Missing deepslate coal above Y=0");
                 require(hits.stream().noneMatch(hit -> hit.pos().equals(regularEmerald) || hit.pos().equals(regularCoal)), "Ordinary ores matched");
+                BlockPos debris = new BlockPos(-106, 15, -142);
+                chunk.setBlockState(debris, Blocks.ANCIENT_DEBRIS.defaultBlockState(), 0);
+                require(VanillaOreGenerator.findOres(chunk).contains(new OreMarker(debris, OreMarker.Kind.ANCIENT_DEBRIS)), "Ancient Debris was not detected");
             });
             context.runOnClient(mc -> { config.blockEsp.coal = false; });
             context.waitTicks(2);
