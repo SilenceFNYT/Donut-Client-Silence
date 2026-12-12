@@ -17,6 +17,7 @@ import net.minecraft.core.LayeredRegistryAccess;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.RegistryDataLoader;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.RegistryLayer;
 import net.minecraft.server.ReloadableServerResources;
@@ -118,18 +119,20 @@ public final class VanillaOreGenerator implements AutoCloseable {
         }
     }
 
-    public List<OreMarker> predict(int chunkX, int chunkZ) {
-        return findOres(generateChunk(chunkX, chunkZ));
+    public List<OreMarker> predict(int chunkX, int chunkZ, ResourceKey<Level> dimension) {
+        return findOres(generateChunk(chunkX, chunkZ, dimension));
     }
 
-    private ChunkAccess generateChunk(int chunkX, int chunkZ) {
+    private ChunkAccess generateChunk(int chunkX, int chunkZ, ResourceKey<Level> dimension) {
         checkOwner();
         if (closed) throw new IllegalStateException("Generator is closed");
-        ChunkAccess chunk = server.overworld().getChunk(chunkX, chunkZ);
+        ServerLevel target = server.getLevel(dimension);
+        if (target == null) throw new IllegalStateException("Prediction dimension is unavailable: " + dimension.location());
+        ChunkAccess chunk = target.getChunk(chunkX, chunkZ);
         // Expire request tickets and let vanilla release chunks. Do not tick mobs, blocks, or players.
         if (++requests % 8 == 0) {
-            server.overworld().getChunkSource().tick(() -> true, false);
-            while (server.overworld().getChunkSource().pollTask()) { }
+            target.getChunkSource().tick(() -> true, false);
+            while (target.getChunkSource().pollTask()) { }
         }
         return chunk;
     }
