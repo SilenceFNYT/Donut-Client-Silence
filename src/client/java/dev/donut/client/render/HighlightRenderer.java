@@ -177,10 +177,15 @@ public final class HighlightRenderer implements AutoCloseable {
             }
         }
         if (blockEsp != null && config.blockEsp.enabled && config.blockEsp.opacity > 0
-                && context.world().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+                && (context.world().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+                    || context.world().dimension().equals(net.minecraft.world.level.Level.NETHER))) {
             var settings = config.blockEsp;
             for (var marker : blockEsp.snapshot()) {
-                int rgb = marker.kind() == OreMarker.Kind.EMERALD ? settings.emeraldColor : settings.coalColor;
+                int rgb = switch (marker.kind()) {
+                    case EMERALD -> settings.emeraldColor;
+                    case COAL -> settings.coalColor;
+                    case ANCIENT_DEBRIS -> settings.ancientDebrisColor;
+                };
                 int outline = settings.opacity << 24 | rgb;
                 AABB bounds = new AABB(marker.pos()).inflate(.003);
                 if (context.frustum().isVisible(bounds)) boxes.add(new DrawBox(bounds.move(-camera.x, -camera.y, -camera.z),
