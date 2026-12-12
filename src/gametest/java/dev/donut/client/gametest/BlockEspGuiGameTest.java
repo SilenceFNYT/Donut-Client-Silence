@@ -36,7 +36,9 @@ public final class BlockEspGuiGameTest implements FabricClientGameTest {
             GuiTestInput.click(context, "module13");
             GuiTestInput.click(context, "favorite13");
             GuiTestInput.click(context, "m13.coal");
-            require(store.load().blockEsp.favorite && !store.load().blockEsp.coal && store.load().blockEsp.emerald, "Target preferences did not persist");
+            GuiTestInput.click(context, "m13.ancientDebris");
+            require(store.load().blockEsp.favorite && !store.load().blockEsp.coal && store.load().blockEsp.emerald
+                    && !store.load().blockEsp.ancientDebris, "Target preferences did not persist");
             GuiTestInput.clickOpeningScreen(context, "m13.seed"); context.waitForScreen(BlockEspSeedScreen.class);
             edit(context, "9223372036854775808"); click(context, "Apply seed");
             require(context.computeOnClient(mc -> mc.screen instanceof BlockEspSeedScreen), "Overflowing seed was accepted");
