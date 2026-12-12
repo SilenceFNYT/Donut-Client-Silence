@@ -15,7 +15,7 @@ class BlockEspSettingsTest {
             Files.writeString(file, json);
             var value = new ConfigStore(file).load().blockEsp;
             assertEquals("6608149111735331168", value.seed);
-            assertTrue(value.emerald && value.coal);
+            assertTrue(value.emerald && value.coal && value.ancientDebris);
             assertFalse(value.enabled);
         }
     }
@@ -25,6 +25,8 @@ class BlockEspSettingsTest {
         config.blockEsp.seed = "6608149111735331168";
         config.blockEsp.enabled = config.blockEsp.favorite = config.blockEsp.tracers = true;
         config.blockEsp.coal = false;
+        config.blockEsp.ancientDebris = false;
+        config.blockEsp.ancientDebrisColor = 0xC87A21;
         config.blockEsp.radius = 999;
         config.blockEsp.opacity = -1;
         config.blockEsp.emeraldColor = 0xAA123456;
@@ -34,6 +36,8 @@ class BlockEspSettingsTest {
         assertEquals(6608149111735331168L, BlockEspSettings.parseSeed(value.seed));
         assertTrue(value.enabled && value.favorite && value.tracers && value.emerald);
         assertFalse(value.coal);
+        assertFalse(value.ancientDebris);
+        assertEquals(0xC87A21, value.ancientDebrisColor);
         assertEquals(8, value.radius);
         assertEquals(0, value.opacity);
         assertEquals(0x123456, value.emeraldColor);
