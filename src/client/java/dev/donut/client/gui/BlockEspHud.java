@@ -18,15 +18,19 @@ public final class BlockEspHud {
         text.add("BlockESP | Predicted"); colors.add(0xFFE5EFF9);
         text.add(controller.status()); colors.add(0xFFB3C3D3);
         for (var kind : OreMarker.Kind.values()) {
-            if (kind == OreMarker.Kind.EMERALD ? !settings.emerald : !settings.coal) continue;
+            if (kind == OreMarker.Kind.EMERALD && !settings.emerald
+                    || kind == OreMarker.Kind.COAL && !settings.coal
+                    || kind == OreMarker.Kind.ANCIENT_DEBRIS && !settings.ancientDebris) continue;
             var hits = controller.snapshot().stream().filter(marker -> marker.kind() == kind).toList();
-            String label = (kind == OreMarker.Kind.EMERALD ? "Emerald" : "Coal") + ": " + hits.size();
+            String name = switch (kind) { case EMERALD -> "Emerald"; case COAL -> "Coal"; case ANCIENT_DEBRIS -> "Ancient Debris"; };
+            String label = name + ": " + hits.size();
             if (!hits.isEmpty()) {
                 var pos = hits.getFirst().pos();
                 int distance = (int) Math.round(Math.sqrt(pos.distToCenterSqr(client.player.position())));
                 label += " | " + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + " | " + distance + "m";
             }
-            text.add(label); colors.add(0xFF000000 | (kind == OreMarker.Kind.EMERALD ? settings.emeraldColor : settings.coalColor));
+            int color = switch (kind) { case EMERALD -> settings.emeraldColor; case COAL -> settings.coalColor; case ANCIENT_DEBRIS -> settings.ancientDebrisColor; };
+            text.add(label); colors.add(0xFF000000 | color);
         }
         int maxWidth = Math.max(80, graphics.guiWidth() - 24);
         int w = text.stream().mapToInt(client.font::width).max().orElse(100) + 16;
