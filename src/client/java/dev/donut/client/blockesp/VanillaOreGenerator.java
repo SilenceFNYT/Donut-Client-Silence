@@ -127,7 +127,7 @@ public final class VanillaOreGenerator implements AutoCloseable {
         checkOwner();
         if (closed) throw new IllegalStateException("Generator is closed");
         ServerLevel target = server.getLevel(dimension);
-        if (target == null) throw new IllegalStateException("Prediction dimension is unavailable: " + dimension.location());
+        if (target == null) throw new IllegalStateException("Prediction dimension is unavailable: " + dimension);
         ChunkAccess chunk = target.getChunk(chunkX, chunkZ);
         // Expire request tickets and let vanilla release chunks. Do not tick mobs, blocks, or players.
         if (++requests % 8 == 0) {
