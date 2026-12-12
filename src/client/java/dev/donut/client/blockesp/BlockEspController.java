@@ -16,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.resources.ResourceKey;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -33,6 +34,7 @@ public final class BlockEspController implements AutoCloseable {
     private CompletableFuture<Result> pending;
     private long pendingRevision;
     private ClientLevel lastLevel;
+    private ResourceKey<Level> dimension;
     private long seed;
     private boolean active, failed, closed;
     private int centerX, centerZ, completed, total;
@@ -66,21 +68,26 @@ public final class BlockEspController implements AutoCloseable {
             deactivate(settings.enabled ? "Join a world to predict ores" : "Disabled");
             return;
         }
-        if (!client.level.dimension().equals(Level.OVERWORLD)) {
-            deactivate("Overworld only");
+        ResourceKey<Level> currentDimension = client.level.dimension();
+        if (!currentDimension.equals(Level.OVERWORLD) && !currentDimension.equals(Level.NETHER)) {
+            deactivate("BlockESP supports the Overworld and Nether");
             return;
         }
-        if (!settings.emerald && !settings.coal) {
-            deactivate("Select an ore in BlockESP settings");
+        if (currentDimension.equals(Level.OVERWORLD) && !settings.emerald && !settings.coal
+                || currentDimension.equals(Level.NETHER) && !settings.ancientDebris) {
+            deactivate(currentDimension.equals(Level.NETHER)
+                    ? "Enable Ancient Debris in BlockESP settings"
+                    : "Select an Overworld ore in BlockESP settings");
             return;
         }
         long nextSeed;
         try { nextSeed = BlockEspSettings.parseSeed(settings.seed); }
         catch (IllegalArgumentException error) { deactivate(error.getMessage()); return; }
-        if (!active || client.level != lastLevel || nextSeed != seed) {
+        if (!active || client.level != lastLevel || nextSeed != seed || !currentDimension.equals(dimension)) {
             invalidate();
             lastLevel = client.level;
             seed = nextSeed;
+            dimension = currentDimension;
             active = true;
         }
         var center = client.player.chunkPosition();
@@ -94,13 +101,14 @@ public final class BlockEspController implements AutoCloseable {
             if (next != null) {
                 long token = revision.get(), requestedSeed = seed;
                 pendingRevision = token;
-                pending = CompletableFuture.supplyAsync(() -> generate(token, requestedSeed, next), worker);
+                ResourceKey<Level> requestedDimension = dimension;
+                pending = CompletableFuture.supplyAsync(() -> generate(token, requestedSeed, requestedDimension, next), worker);
             }
         }
         status = completed == total ? "Ready - original ore positions" : "Predicting " + completed + " / " + total + " chunks";
     }
 
-    private Result generate(long token, long requestedSeed, ChunkPos chunk) {
+    private Result generate(long token, long requestedSeed, ResourceKey<Level> requestedDimension, ChunkPos chunk) {
         try {
             if (token != revision.get()) return null;
             if (generator != null && (generatorSeed != requestedSeed || generator.shouldRecycle())) releaseGenerator();
@@ -109,7 +117,7 @@ public final class BlockEspController implements AutoCloseable {
                 generatorSeed = requestedSeed;
             }
             if (token != revision.get()) return null;
-            return new Result(token, chunk.toLong(), generator.predict(chunk.x, chunk.z));
+            return new Result(token, chunk.toLong(), generator.predict(chunk.x, chunk.z, requestedDimension));
         } catch (Exception error) {
             if (token != revision.get()) return null;
             throw new java.util.concurrent.CompletionException(error);
@@ -145,7 +153,9 @@ public final class BlockEspController implements AutoCloseable {
             if (Math.abs(chunk.x - centerX) > settings.radius || Math.abs(chunk.z - centerZ) > settings.radius) continue;
             completed++;
             for (var marker : entry.getValue()) {
-                if (marker.kind() == OreMarker.Kind.EMERALD ? !settings.emerald : !settings.coal) continue;
+                if (marker.kind() == OreMarker.Kind.EMERALD && !settings.emerald
+                        || marker.kind() == OreMarker.Kind.COAL && !settings.coal
+                        || marker.kind() == OreMarker.Kind.ANCIENT_DEBRIS && !settings.ancientDebris) continue;
                 // Air in a received chunk is useful evidence of an already mined block. Solid substitutions
                 // are deliberately retained: Anti-Xray may disguise an existing ore as stone/deepslate.
                 if (client.level.hasChunkAt(marker.pos()) && client.level.getBlockState(marker.pos()).isAir()) continue;
@@ -177,6 +187,7 @@ public final class BlockEspController implements AutoCloseable {
         if (active) invalidate();
         active = false;
         lastLevel = null;
+        dimension = null;
         status = message;
     }
 
@@ -202,6 +213,7 @@ public final class BlockEspController implements AutoCloseable {
         closed = true;
         active = false;
         lastLevel = null;
+        dimension = null;
         worker.shutdown();
         if (instance == this) instance = null;
     }
