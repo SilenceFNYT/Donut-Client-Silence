@@ -12,6 +12,7 @@ public final class ClientConfig {
     public PlayerEspSettings playerEsp = new PlayerEspSettings();
     public TimeChangerSettings timeChanger = new TimeChangerSettings();
     public AmethystSettings amethyst = new AmethystSettings();
+    public AuctionHouseFlipperSettings auctionHouseFlipper = new AuctionHouseFlipperSettings();
     public FullbrightSettings fullbright = new FullbrightSettings();
     public FlySettings fly = new FlySettings();
     public CrystalAuraSettings crystalAura = new CrystalAuraSettings();
@@ -40,6 +41,7 @@ public final class ClientConfig {
         playerEsp = snapshot.playerEsp;
         timeChanger = snapshot.timeChanger;
         amethyst = snapshot.amethyst;
+        auctionHouseFlipper = snapshot.auctionHouseFlipper;
         fullbright = snapshot.fullbright;
         fly = snapshot.fly;
         crystalAura = snapshot.crystalAura;
@@ -63,6 +65,7 @@ public final class ClientConfig {
         if (autoBuilder == null) autoBuilder = new AutoBuilderSettings();
         if (chunkFinder == null) chunkFinder = new ChunkFinderSettings();
         if (amethyst == null) amethyst = new AmethystSettings();
+        if (auctionHouseFlipper == null) auctionHouseFlipper = new AuctionHouseFlipperSettings();
         if (fullbright == null) fullbright = new FullbrightSettings();
         if (fly == null) fly = new FlySettings();
         if (progressBar == null) progressBar = new ProgressBarSettings();
@@ -72,6 +75,7 @@ public final class ClientConfig {
         autoBuilder.sanitize();
         chunkFinder.sanitize();
         amethyst.sanitize();
+        auctionHouseFlipper.sanitize();
         if (lightDebug == null) lightDebug = new LightDebugSettings();
         lightDebug.sanitize();
         if (soundDetector == null) soundDetector = new SoundDetectorSettings();
