@@ -8,6 +8,8 @@ import dev.donut.client.config.DonutConfigPaths;
 import dev.donut.client.chunkfinder.ChunkFinderScanner;
 import dev.donut.client.amethyst.AmethystScanner;
 import dev.donut.client.auction.AuctionHouseScanner;
+import dev.donut.client.auction.BalanceTracker;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import dev.donut.client.gui.AuctionHouseHud;
 import dev.donut.client.blockesp.BlockEspController;
 import dev.donut.client.combat.AimAssistController;
@@ -80,6 +82,8 @@ public final class DonutClient implements ClientModInitializer {
         chunkScanner = new ChunkFinderScanner(config);
         amethystScanner = new AmethystScanner(config);
         AuctionHouseScanner auctionHouseScanner = new AuctionHouseScanner(config);
+        BalanceTracker balanceTracker = new BalanceTracker();
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> balanceTracker.onMessage(message.getString()));
         lightDebug = new dev.donut.client.light.LightDebugScanner(config);
         soundDetector = new dev.donut.client.sound.SoundDetectorController(config);
         blockEsp = new BlockEspController(config);
@@ -197,7 +201,8 @@ public final class DonutClient implements ClientModInitializer {
                 save();
             }
             amethystScanner.tick(client);
-            auctionHouseScanner.tick(client);
+            balanceTracker.tick(client, config.auctionHouseFlipper.enabled);
+            auctionHouseScanner.tick(client, balanceTracker.balance());
             if (ModuleKeybinds.consumePress(client, 11) && !inputBlocked && client.screen == null && client.player != null) {
                 config.lightDebug.enabled = !config.lightDebug.enabled; save();
             }
