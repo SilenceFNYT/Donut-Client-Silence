@@ -564,6 +564,7 @@ public final class DonutScreen extends Screen {
             case ModuleKeybinds.AIM_ASSIST -> "aim assist aim-assist aimassist tracking player crosshair angle fov combat pvp";
             case ModuleKeybinds.PLAYER_ESP -> "player esp playeresp player-esp player outline box highlight";
             case ModuleKeybinds.TIME_CHANGER -> "time changer timechanger time-changer day night sunrise noon sunset midnight sky";
+            case ModuleKeybinds.AUCTION_HOUSE_FLIPPER -> "auction house flipper ah market price scan deals bargains resale profit";
             default -> "autobuilder auto builder schematic litematic building materials navigation";
         };
         return words.contains(query.toLowerCase(Locale.ROOT).trim());
@@ -571,6 +572,7 @@ public final class DonutScreen extends Screen {
 
     private void drawModuleSettings(GuiGraphics g, int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) drawTimeChangerSettings(g);
+        else if (index == ModuleKeybinds.AUCTION_HOUSE_FLIPPER) drawAuctionHouseFlipperSettings(g);
         else if (index == ModuleKeybinds.PLAYER_ESP) drawPlayerEspSettings(g);
         else if (index == ModuleKeybinds.AIM_ASSIST) drawAimAssistSettings(g);
         else if (index == ModuleKeybinds.TRIGGERBOT) drawTriggerbotSettings(g);
@@ -732,6 +734,7 @@ public final class DonutScreen extends Screen {
             case ModuleKeybinds.AIM_ASSIST -> "Gently turn your view toward nearby players";
             case ModuleKeybinds.PLAYER_ESP -> "Draw boxes around nearby players";
             case ModuleKeybinds.TIME_CHANGER -> "Set the time of day you see";
+            case ModuleKeybinds.AUCTION_HOUSE_FLIPPER -> "Scan visible Auction House listings and flag possible underpriced deals";
             default -> "Move through your world with vanilla flight";
         };
     }
@@ -792,6 +795,7 @@ public final class DonutScreen extends Screen {
 
     private boolean enabled(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) return config.timeChanger.enabled;
+        if (index == ModuleKeybinds.AUCTION_HOUSE_FLIPPER) return config.auctionHouseFlipper.enabled;
         if (index == ModuleKeybinds.PLAYER_ESP) return config.playerEsp.enabled;
         if (index == ModuleKeybinds.AIM_ASSIST) return config.aimAssist.enabled;
         if (index == ModuleKeybinds.TRIGGERBOT) return config.triggerbot.enabled;
@@ -803,6 +807,7 @@ public final class DonutScreen extends Screen {
 
     private boolean favorite(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) return config.timeChanger.favorite;
+        if (index == ModuleKeybinds.AUCTION_HOUSE_FLIPPER) return config.auctionHouseFlipper.favorite;
         if (index == ModuleKeybinds.PLAYER_ESP) return config.playerEsp.favorite;
         if (index == ModuleKeybinds.AIM_ASSIST) return config.aimAssist.favorite;
         if (index == ModuleKeybinds.TRIGGERBOT) return config.triggerbot.favorite;
@@ -813,6 +818,7 @@ public final class DonutScreen extends Screen {
     }
     private void toggleFavorite(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) config.timeChanger.favorite = !config.timeChanger.favorite;
+        else if (index == ModuleKeybinds.AUCTION_HOUSE_FLIPPER) config.auctionHouseFlipper.favorite = !config.auctionHouseFlipper.favorite;
         else if (index == ModuleKeybinds.PLAYER_ESP) config.playerEsp.favorite = !config.playerEsp.favorite;
         else if (index == ModuleKeybinds.AIM_ASSIST) config.aimAssist.favorite = !config.aimAssist.favorite;
         else if (index == ModuleKeybinds.TRIGGERBOT) config.triggerbot.favorite = !config.triggerbot.favorite;
@@ -835,7 +841,9 @@ public final class DonutScreen extends Screen {
         if (tab == 1) contentProgress = 0;
     }
     private void toggleEnabled(int index) {
-        if (index == ModuleKeybinds.TIME_CHANGER) {
+        if (index == ModuleKeybinds.AUCTION_HOUSE_FLIPPER) {
+            change(() -> config.auctionHouseFlipper.enabled = !config.auctionHouseFlipper.enabled);
+        } else if (index == ModuleKeybinds.TIME_CHANGER) {
             change(() -> config.timeChanger.enabled = !config.timeChanger.enabled);
         } else if (index == ModuleKeybinds.PLAYER_ESP) {
             change(() -> config.playerEsp.enabled = !config.playerEsp.enabled);
@@ -888,7 +896,7 @@ public final class DonutScreen extends Screen {
         if (index == ModuleKeybinds.ANCHOR_MACRO) return "Anchor Macro";
         if (index == ModuleKeybinds.AUTO_TOTEM) return "Auto Totem";
         if (index == ModuleKeybinds.CRYSTAL_AURA) return "Crystal Aura";
-        return switch (index) { case 2 -> "Freecam"; case 4 -> "Base Finder"; case 5 -> "Fullbright"; case 6 -> "Fly"; case 7 -> "Progress Bar"; case 8 -> "Name Hider"; case 9 -> "Hotbar"; case 10 -> "Amethyst Scanner"; case 11 -> "Light Debug"; case 12 -> "Sound Detector"; case 13 -> "BlockESP"; case 14 -> "Staff Detector"; default -> "AutoBuilder"; };
+        return switch (index) { case 2 -> "Freecam"; case 4 -> "Base Finder"; case 5 -> "Fullbright"; case 6 -> "Fly"; case 7 -> "Progress Bar"; case 8 -> "Name Hider"; case 9 -> "Hotbar"; case 10 -> "Amethyst Scanner"; case 11 -> "Light Debug"; case 12 -> "Sound Detector"; case 13 -> "BlockESP"; case 14 -> "Staff Detector"; case ModuleKeybinds.AUCTION_HOUSE_FLIPPER -> "Auction House Flipper"; default -> "AutoBuilder"; };
     }
 
     private void drawAimAssistSettings(GuiGraphics g) {
@@ -1421,6 +1429,19 @@ public final class DonutScreen extends Screen {
         colorRow(g,"Highlight color",0,()->value.color&0xFFFFFF,next->value.color=(value.color&0xFF000000)|(next&0xFFFFFF));
         slider(g,"opacity","Opacity",0,()->(value.color>>>24),next->value.color=((int)next<<24)|(value.color&0xFFFFFF),0,255,1,"");
         help(g,"Spectre Light Debug: block light below Y 0, brighter than skylight. Denoise removes weak isolated light fields.");
+    }
+
+    private void drawAuctionHouseFlipperSettings(GuiGraphics g) {
+        var value = config.auctionHouseFlipper;
+        section(g, "Deal detection", 0);
+        slider(g, "discount", "Below market", 0, () -> value.discountPercent,
+                next -> value.discountPercent = (int) next, 5, 60, 1, "%");
+        slider(g, "minProfit", "Minimum profit", 0, () -> value.minimumProfit,
+                next -> value.minimumProfit = (long) next, 0, 1000000, 1000, " coins");
+        slider(g, "maxRows", "Deals shown", 0, () -> value.maxRows,
+                next -> value.maxRows = (int) next, 1, 8, 1, "");
+        settingToggle(g, "showHud", "Show deal panel", 0, () -> value.showHud, () -> value.showHud = !value.showHud);
+        help(g, "Compares matching listings on the currently visible Auction House page. Estimates exclude unknown server fees. Buying and relisting are always manual.");
     }
 
     private void drawAmethystSettings(GuiGraphics g) {
