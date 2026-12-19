@@ -25,14 +25,18 @@ public final class AuctionHouseScanner {
     private List<Deal> deals = List.of();
     private int visibleListings;
     private boolean auctionHouseOpen;
+    private long currentBalance;
 
     public AuctionHouseScanner(ClientConfig config) { this.config = config; }
     public List<Deal> deals() { return deals; }
     public int visibleListings() { return visibleListings; }
     public boolean isAuctionHouseOpen() { return auctionHouseOpen; }
+    public long currentBalance() { return currentBalance; }
+    public long spendingLimit() { return currentBalance * config.auctionHouseFlipper.maxSpendPercent / 100; }
     public void clear() { deals = List.of(); visibleListings = 0; auctionHouseOpen = false; }
 
-    public void tick(Minecraft mc) {
+    public void tick(Minecraft mc, long balance) {
+        currentBalance = Math.max(0, balance);
         if (!config.auctionHouseFlipper.enabled || mc.player == null
                 || !(mc.screen instanceof AbstractContainerScreen<?> screen) || !isAuctionTitle(screen.getTitle().getString())) {
             clear();
@@ -74,13 +78,30 @@ public final class AuctionHouseScanner {
             for (Listing listing : group) {
                 long profit = market - listing.price;
                 int discount = market <= 0 ? 0 : (int) Math.floor((profit * 100.0) / market);
-                if (discount >= config.auctionHouseFlipper.discountPercent && profit >= config.auctionHouseFlipper.minimumProfit) {
+                if (listing.price() <= spendingLimit() && currentBalance > 0
+                        && discount >= config.auctionHouseFlipper.discountPercent && profit >= config.auctionHouseFlipper.minimumProfit) {
                     found.add(new Deal(listing.name, listing.price, market, profit, discount, group.size()));
                 }
             }
         }
-        found.sort(Comparator.comparingLong(Deal::estimatedProfit).reversed().thenComparingLong(Deal::askingPrice));
+        found.sort(Comparator.comparingInt((Deal deal) -> targetPriority(deal.itemName())).reversed()
+                .thenComparing(Comparator.comparingLong(Deal::estimatedProfit).reversed())
+                .thenComparingLong(Deal::askingPrice));
         deals = List.copyOf(found);
+    }
+
+    private static int targetPriority(String name) {
+        String value = name.toLowerCase(Locale.ROOT);
+        if (value.contains("totem of undying")) return 100;
+        if (value.contains("shulker box")) return 95;
+        if (value.contains("golden apple")) return 90;
+        if (value.contains("bone meal")) return 85;
+        if (value.contains("bone block")) return 80;
+        if (value.contains("glass")) return 75;
+        if (value.contains("iron block")) return 70;
+        if (value.contains("gold ingot")) return 65;
+        if (value.contains("moss")) return 60;
+        return 0;
     }
 
     private static boolean isAuctionTitle(String title) {
