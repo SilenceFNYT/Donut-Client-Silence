@@ -26,9 +26,8 @@ public final class AuctionHouseHud {
         graphics.drawString(client.font, "AH FLIPPER", x + 10, y + 8, 0xFFCBDC56, false);
         String count = "Balance: $" + money(scanner.currentBalance()) + " · budget: $" + money(scanner.spendingLimit());
         graphics.drawString(client.font, client.font.plainSubstrByWidth(count, width - 20), x + 10, y + 21, 0xFFB7C2D1, false);
-        graphics.drawString(client.font, client.font.plainSubstrByWidth(listings, width - 20), x + 10, y + 33, 0xFFB7C2D1, false);
         String listings = scanner.visibleListings() + " priced listings · page estimate";
-        graphics.drawString(client.font, client.font.plainSubstrByWidth(count, width - 20), x + 10, y + 21, 0xFFB7C2D1, false);
+        graphics.drawString(client.font, client.font.plainSubstrByWidth(listings, width - 20), x + 10, y + 33, 0xFFB7C2D1, false);
         if (deals.isEmpty()) {
             graphics.drawString(client.font, scanner.currentBalance() <= 0 ? "Waiting for /bal balance..." : "No affordable matching deals", x + 10, y + 51, 0xFFE5EAF2, false);
             return;
