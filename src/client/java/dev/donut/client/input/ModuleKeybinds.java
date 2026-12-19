@@ -21,7 +21,8 @@ public final class ModuleKeybinds {
     public static final int AIM_ASSIST = 19;
     public static final int PLAYER_ESP = 20;
     public static final int TIME_CHANGER = 21;
-    public static final int MODULE_COUNT = TIME_CHANGER - FIRST_MODULE + 1;
+    public static final int AUCTION_HOUSE_FLIPPER = 22;
+    public static final int MODULE_COUNT = AUCTION_HOUSE_FLIPPER - FIRST_MODULE + 1;
     public static final int MODULE_LIMIT = FIRST_MODULE + MODULE_COUNT;
     private static final KeyMapping[] BINDINGS = new KeyMapping[MODULE_LIMIT];
     private static final boolean[] pressed = new boolean[BINDINGS.length];
