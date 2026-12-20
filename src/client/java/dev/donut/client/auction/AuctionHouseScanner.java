@@ -37,6 +37,7 @@ public final class AuctionHouseScanner {
     private boolean auctionHouseOpen;
     private boolean pageReady;
     private boolean scanComplete;
+    private boolean tradePass;
     private long currentBalance;
     private int stableTicks;
     private int pageClicks;
@@ -53,6 +54,22 @@ public final class AuctionHouseScanner {
     public boolean isAuctionHouseOpen() { return auctionHouseOpen; }
     public boolean isPageReady() { return pageReady; }
     public boolean isScanComplete() { return scanComplete; }
+    public boolean isTradePass() { return tradePass; }
+
+    /** Resets page navigation for a second pass while preserving the complete first-pass market sample. */
+    public void beginTradePass() {
+        tradePass = true;
+        pageReady = false;
+        scanComplete = false;
+        tradePass = false;
+        stableTicks = 0;
+        pageClicks = 0;
+        candidateSignature = "";
+        currentPageKey = "";
+        scannedPages.clear();
+        advancedPages.clear();
+        currentPageCandidates = List.of();
+    }
     public int pagesScanned() { return scannedPages.size(); }
     public long currentBalance() { return currentBalance; }
     public long spendingLimit() { return currentBalance * config.auctionHouseFlipper.maxSpendPercent / 100; }
@@ -94,17 +111,20 @@ public final class AuctionHouseScanner {
 
         currentPageKey = screen.getTitle().getString() + "|" + snapshot.signature;
         if (scannedPages.add(currentPageKey)) {
-            visibleListings += snapshot.listings.size();
-            for (Listing listing : snapshot.listings) {
-                allGroups.computeIfAbsent(listing.key, ignored -> new ArrayList<>()).add(listing);
+            if (!tradePass) {
+                visibleListings += snapshot.listings.size();
+                for (Listing listing : snapshot.listings) {
+                    allGroups.computeIfAbsent(listing.key, ignored -> new ArrayList<>()).add(listing);
+                }
+                rebuildDeals();
             }
-            rebuildDeals();
         }
         currentPageCandidates = buildCandidates(snapshot.listings);
         pageReady = true;
 
-        // Only the exact private-server hostname is allowed to trigger automatic menu clicks.
-        if (!autoTradeEnabled && AuctionHouseServerGuard.isPrivateServer(mc)) {
+        // Auto-trade does a complete market-collection pass before a separate buying pass.
+        // Passive scanning also pages automatically, but all menu clicks are host-allowlisted.
+        if (AuctionHouseServerGuard.isPrivateServer(mc) && (!autoTradeEnabled || !tradePass)) {
             advancePage(mc);
         }
     }
