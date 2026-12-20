@@ -10,6 +10,7 @@ import dev.donut.client.amethyst.AmethystScanner;
 import dev.donut.client.auction.AuctionHouseScanner;
 import dev.donut.client.auction.BalanceTracker;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import dev.donut.client.gui.AuctionHouseHud;
 import dev.donut.client.blockesp.BlockEspController;
 import dev.donut.client.combat.AimAssistController;
@@ -84,6 +85,9 @@ public final class DonutClient implements ClientModInitializer {
         AuctionHouseScanner auctionHouseScanner = new AuctionHouseScanner(config);
         BalanceTracker balanceTracker = new BalanceTracker();
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> balanceTracker.onMessage(message.getString()));
+        ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) ->
+                balanceTracker.onMessage(message.getString()));
+        ClientSendMessageEvents.COMMAND.register(balanceTracker::onCommand);
         lightDebug = new dev.donut.client.light.LightDebugScanner(config);
         soundDetector = new dev.donut.client.sound.SoundDetectorController(config);
         blockEsp = new BlockEspController(config);
