@@ -1440,6 +1440,8 @@ public final class DonutScreen extends Screen {
                 next -> value.minimumProfit = (long) next, 0, 1000000, 1000, " coins");
         slider(g, "maxRows", "Deals shown", 0, () -> value.maxRows,
                 next -> value.maxRows = (int) next, 1, 8, 1, "");
+        slider(g, "maxSpend", "Balance budget", 0, () -> value.maxSpendPercent,
+                next -> value.maxSpendPercent = (int) next, 5, 100, 5, "%");
         settingToggle(g, "showHud", "Show deal panel", 0, () -> value.showHud, () -> value.showHud = !value.showHud);
         help(g, "Compares matching listings on the currently visible Auction House page. Estimates exclude unknown server fees. Buying and relisting are always manual.");
     }
