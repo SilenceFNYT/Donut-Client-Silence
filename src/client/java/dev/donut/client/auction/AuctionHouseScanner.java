@@ -21,52 +21,58 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Browses AH pages and ranks likely bargains. Purchases and relisting remain manual. */
+/** Scans Auction House pages and estimates safe resale prices. */
 public final class AuctionHouseScanner {
     private static final Pattern PRICE = Pattern.compile("\\$\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmMbB]?)\\b");
-    private static final Pattern PAGE = Pattern.compile("(?i)page\\s*(\\d+)");
-    private static final int MIN_COMPARABLES = 2;
-    private static final int NEXT_PAGE_SLOT = 53; // Slot 54 as displayed to the player (zero-based menu index).
+    private static final int MIN_COMPARABLES = 3;
+    private static final int NEXT_PAGE_SLOT = 53;
     private static final int STABLE_TICKS = 8;
-    private static final int PAGE_CLICK_COOLDOWN = 24;
     private static final int MAX_PAGES = 100;
 
     private final ClientConfig config;
     private List<Deal> deals = List.of();
+    private List<PurchaseCandidate> currentPageCandidates = List.of();
     private int visibleListings;
     private boolean auctionHouseOpen;
+    private boolean pageReady;
+    private boolean scanComplete;
     private long currentBalance;
     private int stableTicks;
-    private int clickCooldown;
-    private int pagesScanned;
-    private int lastContainerId = -1;
-    private String lastTitle = "";
+    private int pageClicks;
     private String candidateSignature = "";
+    private String currentPageKey = "";
     private final Set<String> scannedPages = new HashSet<>();
+    private final Set<String> advancedPages = new HashSet<>();
     private final Map<String, List<Listing>> allGroups = new HashMap<>();
 
     public AuctionHouseScanner(ClientConfig config) { this.config = config; }
     public List<Deal> deals() { return deals; }
+    public List<PurchaseCandidate> currentPageCandidates() { return currentPageCandidates; }
     public int visibleListings() { return visibleListings; }
     public boolean isAuctionHouseOpen() { return auctionHouseOpen; }
+    public boolean isPageReady() { return pageReady; }
+    public boolean isScanComplete() { return scanComplete; }
+    public int pagesScanned() { return scannedPages.size(); }
     public long currentBalance() { return currentBalance; }
     public long spendingLimit() { return currentBalance * config.auctionHouseFlipper.maxSpendPercent / 100; }
 
     public void clear() {
         deals = List.of();
+        currentPageCandidates = List.of();
         visibleListings = 0;
         auctionHouseOpen = false;
+        pageReady = false;
+        scanComplete = false;
         stableTicks = 0;
-        clickCooldown = 0;
-        pagesScanned = 0;
-        lastContainerId = -1;
-        lastTitle = "";
+        pageClicks = 0;
         candidateSignature = "";
+        currentPageKey = "";
         scannedPages.clear();
+        advancedPages.clear();
         allGroups.clear();
     }
 
-    public void tick(Minecraft mc, long balance) {
+    public void tick(Minecraft mc, long balance, boolean autoTradeEnabled) {
         currentBalance = Math.max(0, balance);
         if (!config.auctionHouseFlipper.enabled || mc.player == null
                 || !(mc.screen instanceof AbstractContainerScreen<?> screen)
@@ -74,53 +80,61 @@ public final class AuctionHouseScanner {
             clear();
             return;
         }
-        if (mc.gameMode == null) return;
-
         auctionHouseOpen = true;
-        var menu = mc.player.containerMenu;
-        String title = screen.getTitle().getString();
-        if (menu.containerId != lastContainerId) {
-            clear();
-            auctionHouseOpen = true;
-            lastContainerId = menu.containerId;
-        }
-        if (clickCooldown > 0) clickCooldown--;
-
         PageSnapshot snapshot = readPage(mc);
         if (!snapshot.signature.equals(candidateSignature)) {
             candidateSignature = snapshot.signature;
             stableTicks = 0;
+            pageReady = false;
         } else {
             stableTicks++;
         }
-        if (stableTicks < STABLE_TICKS) return;
+        if (stableTicks < STABLE_TICKS || pageReady || scanComplete) return;
 
-        String pageKey = title + "|" + snapshot.signature;
-        if (scannedPages.add(pageKey)) {
-            pagesScanned++;
+        currentPageKey = screen.getTitle().getString() + "|" + snapshot.signature;
+        if (scannedPages.add(currentPageKey)) {
             visibleListings += snapshot.listings.size();
             for (Listing listing : snapshot.listings) {
-                allGroups.computeIfAbsent(listing.key, ignored -> new ArrayList<>())
-                        .add(new Listing(listing.key, listing.name, listing.price));
+                allGroups.computeIfAbsent(listing.key, ignored -> new ArrayList<>()).add(listing);
             }
             rebuildDeals();
         }
+        currentPageCandidates = buildCandidates(snapshot.listings);
+        pageReady = true;
 
-        if (pagesScanned >= MAX_PAGES || clickCooldown > 0) return;
+        // Only the exact private-server hostname is allowed to trigger automatic menu clicks.
+        if (!autoTradeEnabled && AuctionHouseServerGuard.isPrivateServer(mc)) {
+            advancePage(mc);
+        }
+    }
+
+    /** Advances only after the caller has finished processing the currently scanned page. */
+    public boolean advancePage(Minecraft mc) {
+        if (!pageReady || mc.player == null || mc.gameMode == null
+                || !AuctionHouseServerGuard.isPrivateServer(mc)) return false;
+        pageReady = false;
+        if (!advancedPages.add(currentPageKey) || pageClicks >= MAX_PAGES) {
+            scanComplete = true;
+            return false;
+        }
+        var menu = mc.player.containerMenu;
         ItemStack next = menu.slots.size() > NEXT_PAGE_SLOT
                 ? menu.slots.get(NEXT_PAGE_SLOT).getItem() : ItemStack.EMPTY;
-        if (isNextPageButton(next)) {
-            mc.gameMode.handleInventoryMouseClick(menu.containerId, NEXT_PAGE_SLOT, 0, ClickType.PICKUP, mc.player);
-            clickCooldown = PAGE_CLICK_COOLDOWN;
-            stableTicks = 0;
-            candidateSignature = "";
+        if (!isNextPageButton(next)) {
+            scanComplete = true;
+            return false;
         }
+        mc.gameMode.handleInventoryMouseClick(menu.containerId, NEXT_PAGE_SLOT, 0, ClickType.PICKUP, mc.player);
+        pageClicks++;
+        stableTicks = 0;
+        candidateSignature = "";
+        currentPageCandidates = List.of();
+        return true;
     }
 
     private PageSnapshot readPage(Minecraft mc) {
         var slots = mc.player.containerMenu.slots;
         int containerSlots = Math.max(0, slots.size() - 36);
-        Map<String, List<Listing>> unused = new HashMap<>();
         List<Listing> listings = new ArrayList<>();
         StringBuilder signature = new StringBuilder();
         for (int i = 0; i < containerSlots; i++) {
@@ -142,33 +156,49 @@ public final class AuctionHouseScanner {
             String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
             String key = itemId + "|" + name.toLowerCase(Locale.ROOT) + "|" + stack.getCount()
                     + "|" + String.join("|", comparableLore);
-            listings.add(new Listing(key, name, price));
+            listings.add(new Listing(i, key, itemId, name, stack.getCount(), price));
             signature.append(i).append(':').append(key).append('@').append(price).append(';');
         }
-        // Include page number/title so identical inventory snapshots on separate pages are distinct.
         return new PageSnapshot(List.copyOf(listings), signature.toString());
     }
 
-    private static boolean isNextPageButton(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        if (stack.is(Items.ARROW)) return true;
-        String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
-        return name.contains("next page") || name.equals("next");
+    private List<PurchaseCandidate> buildCandidates(List<Listing> pageListings) {
+        List<PurchaseCandidate> result = new ArrayList<>();
+        if (currentBalance <= 0) return result;
+        for (Listing listing : pageListings) {
+            List<Listing> group = allGroups.getOrDefault(listing.key, List.of());
+            if (group.size() < MIN_COMPARABLES) continue;
+            long market = median(group.stream().map(Listing::price).sorted().toList());
+            long resale = (long) Math.floor(market * (100 - config.auctionHouseFlipper.resaleUndercutPercent) / 100.0);
+            long profit = resale - listing.price;
+            int discount = market <= 0 ? 0 : (int) Math.floor((market - listing.price) * 100.0 / market);
+            if (listing.price <= spendingLimit()
+                    && discount >= config.auctionHouseFlipper.discountPercent
+                    && profit >= config.auctionHouseFlipper.minimumProfit) {
+                result.add(new PurchaseCandidate(currentPageKey + "|" + listing.slot + "|" + listing.key + "|" + listing.price,
+                        listing.slot, listing.key, listing.itemId, listing.name, listing.count,
+                        listing.price, market, resale, profit, discount, group.size()));
+            }
+        }
+        result.sort(Comparator.comparingLong(PurchaseCandidate::estimatedProfit).reversed()
+                .thenComparing(Comparator.comparingInt((PurchaseCandidate d) -> targetPriority(d.itemName())).reversed())
+                .thenComparingLong(PurchaseCandidate::askingPrice));
+        return List.copyOf(result);
     }
 
     private void rebuildDeals() {
         List<Deal> found = new ArrayList<>();
         for (var group : allGroups.values()) {
             if (group.size() < MIN_COMPARABLES) continue;
-            List<Long> prices = group.stream().map(Listing::price).sorted().toList();
-            long market = median(prices);
+            long market = median(group.stream().map(Listing::price).sorted().toList());
             for (Listing listing : group) {
-                long profit = market - listing.price;
-                int discount = market <= 0 ? 0 : (int) Math.floor((profit * 100.0) / market);
+                long resale = (long) Math.floor(market * (100 - config.auctionHouseFlipper.resaleUndercutPercent) / 100.0);
+                long profit = resale - listing.price;
+                int discount = market <= 0 ? 0 : (int) Math.floor((market - listing.price) * 100.0 / market);
                 if (listing.price <= spendingLimit() && currentBalance > 0
                         && discount >= config.auctionHouseFlipper.discountPercent
                         && profit >= config.auctionHouseFlipper.minimumProfit) {
-                    found.add(new Deal(listing.name, listing.price, market, profit, discount, group.size()));
+                    found.add(new Deal(listing.name, listing.price, market, resale, profit, discount, group.size()));
                 }
             }
         }
@@ -197,6 +227,13 @@ public final class AuctionHouseScanner {
         return value.contains("auction") || value.contains("marketplace") || value.equals("market");
     }
 
+    private static boolean isNextPageButton(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        if (stack.is(Items.ARROW)) return true;
+        String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+        return name.contains("next page") || name.equals("next");
+    }
+
     public static Long parsePrice(String line) {
         if (line == null) return null;
         Matcher matcher = PRICE.matcher(line);
@@ -222,8 +259,11 @@ public final class AuctionHouseScanner {
                 : sorted.get(middle);
     }
 
-    private record Listing(String key, String name, long price) { }
+    private record Listing(int slot, String key, String itemId, String name, int count, long price) { }
     private record PageSnapshot(List<Listing> listings, String signature) { }
-    public record Deal(String itemName, long askingPrice, long estimatedMarketPrice,
+    public record PurchaseCandidate(String id, int slot, String itemKey, String itemId, String itemName,
+                                    int count, long askingPrice, long marketPrice, long resalePrice,
+                                    long estimatedProfit, int discountPercent, int comparableCount) { }
+    public record Deal(String itemName, long askingPrice, long estimatedMarketPrice, long estimatedResalePrice,
                        long estimatedProfit, int discountPercent, int comparableCount) { }
 }
