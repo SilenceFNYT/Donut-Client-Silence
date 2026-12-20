@@ -43,19 +43,20 @@ public final class AuctionHouseAutoTrader {
     }
 
     public void tick(Minecraft mc, AuctionHouseScanner scanner, BalanceTracker balanceTracker) {
-        if (!config.auctionHouseFlipper.enabled || !config.auctionHouseFlipper.autoTradeEnabled) {
-            if (phase == Phase.IDLE) status = "Auto-trade off";
-            return;
-        }
         if (!AuctionHouseServerGuard.isPrivateServer(mc)) {
             if (phase == Phase.IDLE) status = "Private server only";
             return;
         }
         if (mc.player == null || mc.gameMode == null) return;
 
+        // Finish an already-started purchase/listing even if the user switches the toggle off.
         if (phase != Phase.IDLE) {
             phaseTicks++;
             tickPending(mc, scanner, balanceTracker);
+            return;
+        }
+        if (!config.auctionHouseFlipper.enabled || !config.auctionHouseFlipper.autoTradeEnabled) {
+            status = "Auto-trade off";
             return;
         }
 
