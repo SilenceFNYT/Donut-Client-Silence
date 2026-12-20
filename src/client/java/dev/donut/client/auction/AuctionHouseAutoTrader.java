@@ -65,7 +65,7 @@ public final class AuctionHouseAutoTrader {
 
         for (AuctionHouseScanner.PurchaseCandidate candidate : scanner.currentPageCandidates()) {
             if (attempted.contains(candidate.id())) continue;
-            if (hasMatchingInventoryItem(mc, candidate)) {
+            if (hasExistingItem(mc, candidate)) {
                 attempted.add(candidate.id());
                 continue;
             }
@@ -173,6 +173,17 @@ public final class AuctionHouseAutoTrader {
             mc.player.connection.sendCommand("ah");
             scanner.clear();
         }
+    }
+
+    private static boolean hasExistingItem(Minecraft mc, AuctionHouseScanner.PurchaseCandidate candidate) {
+        Inventory inventory = mc.player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty()
+                    && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(candidate.itemId())
+                    && stack.getHoverName().getString().equals(candidate.itemName())) return true;
+        }
+        return false;
     }
 
     private static boolean hasMatchingInventoryItem(Minecraft mc, AuctionHouseScanner.PurchaseCandidate candidate) {
