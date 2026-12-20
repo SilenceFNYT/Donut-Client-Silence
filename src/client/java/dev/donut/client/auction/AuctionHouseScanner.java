@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 public final class AuctionHouseScanner {
     private static final Pattern PRICE = Pattern.compile("\\$\\s*([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([kKmMbB]?)\\b");
     private static final int MIN_COMPARABLES = 3;
+    private static final double BUYER_TAX_PERCENT = 2.0;
     private static final int NEXT_PAGE_SLOT = 53;
     private static final int STABLE_TICKS = 8;
     private static final int MAX_PAGES = 100;
@@ -169,7 +170,8 @@ public final class AuctionHouseScanner {
             List<Listing> group = allGroups.getOrDefault(listing.key, List.of());
             if (group.size() < MIN_COMPARABLES) continue;
             long market = median(group.stream().map(Listing::price).sorted().toList());
-            long resale = (long) Math.floor(market * (100 - config.auctionHouseFlipper.resaleUndercutPercent) / 100.0);
+            long resale = (long) Math.floor((market / (1.0 + BUYER_TAX_PERCENT / 100.0))
+                    * (100 - config.auctionHouseFlipper.resaleUndercutPercent) / 100.0);
             long profit = resale - listing.price;
             int discount = market <= 0 ? 0 : (int) Math.floor((market - listing.price) * 100.0 / market);
             if (listing.price <= spendingLimit()
