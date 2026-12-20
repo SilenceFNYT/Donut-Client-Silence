@@ -8,6 +8,7 @@ import dev.donut.client.config.DonutConfigPaths;
 import dev.donut.client.chunkfinder.ChunkFinderScanner;
 import dev.donut.client.amethyst.AmethystScanner;
 import dev.donut.client.auction.AuctionHouseScanner;
+import dev.donut.client.auction.AuctionHouseAutoTrader;
 import dev.donut.client.auction.BalanceTracker;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
@@ -83,6 +84,7 @@ public final class DonutClient implements ClientModInitializer {
         chunkScanner = new ChunkFinderScanner(config);
         amethystScanner = new AmethystScanner(config);
         AuctionHouseScanner auctionHouseScanner = new AuctionHouseScanner(config);
+        AuctionHouseAutoTrader auctionHouseAutoTrader = new AuctionHouseAutoTrader(config);
         BalanceTracker balanceTracker = new BalanceTracker();
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> balanceTracker.onMessage(message.getString()));
         ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, receptionTimestamp) ->
@@ -206,7 +208,8 @@ public final class DonutClient implements ClientModInitializer {
             }
             amethystScanner.tick(client);
             balanceTracker.tick(client, config.auctionHouseFlipper.enabled);
-            auctionHouseScanner.tick(client, balanceTracker.balance());
+            auctionHouseScanner.tick(client, balanceTracker.balance(), config.auctionHouseFlipper.autoTradeEnabled);
+            auctionHouseAutoTrader.tick(client, auctionHouseScanner, balanceTracker);
             if (ModuleKeybinds.consumePress(client, 11) && !inputBlocked && client.screen == null && client.player != null) {
                 config.lightDebug.enabled = !config.lightDebug.enabled; save();
             }
@@ -300,8 +303,8 @@ public final class DonutClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "staff_detector"), (graphics, delta) ->
                 dev.donut.client.gui.StaffDetectorHud.render(graphics, config, staffDetector));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "auction_house_flipper"), (graphics, delta) ->
-                AuctionHouseHud.render(graphics, config, auctionHouseScanner));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { staffDetector.disconnect(); blockEsp.disconnect(); soundDetector.disconnect(); chunkScanner.clear(); amethystScanner.clear(); lightDebug.clear(); auctionHouseScanner.clear(); freecam.disable(); fly.clientDisconnected(handler, client); autoBuilder.disconnect(); });
+                AuctionHouseHud.render(graphics, config, auctionHouseScanner, auctionHouseAutoTrader));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { staffDetector.disconnect(); blockEsp.disconnect(); soundDetector.disconnect(); chunkScanner.clear(); amethystScanner.clear(); lightDebug.clear(); auctionHouseScanner.clear(); auctionHouseAutoTrader.reset(); freecam.disable(); fly.clientDisconnected(handler, client); autoBuilder.disconnect(); });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             autoTotem.disconnect(client);
             anchorMacro.disconnect(client);
