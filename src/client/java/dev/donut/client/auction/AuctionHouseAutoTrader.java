@@ -60,7 +60,17 @@ public final class AuctionHouseAutoTrader {
             return;
         }
 
-        status = scanner.isScanComplete() ? "No more pages to scan" : "Scanning for safe deals";
+        if (scanner.isScanComplete()) {
+            if (!scanner.isTradePass()) {
+                scanner.beginTradePass();
+                mc.player.connection.sendCommand("ah");
+                status = "Market scan complete — starting buying pass";
+            } else {
+                status = "Trading pass complete — no more pages";
+            }
+            return;
+        }
+        status = scanner.isTradePass() ? "Checking deals against full market scan" : "Collecting full market prices";
         if (!scanner.isPageReady()) return;
 
         for (AuctionHouseScanner.PurchaseCandidate candidate : scanner.currentPageCandidates()) {
