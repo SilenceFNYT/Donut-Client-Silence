@@ -1442,8 +1442,12 @@ public final class DonutScreen extends Screen {
                 next -> value.maxRows = (int) next, 1, 8, 1, "");
         slider(g, "maxSpend", "Balance budget", 0, () -> value.maxSpendPercent,
                 next -> value.maxSpendPercent = (int) next, 5, 100, 5, "%");
+        slider(g, "resaleUndercut", "Resale undercut", 0, () -> value.resaleUndercutPercent,
+                next -> value.resaleUndercutPercent = (int) next, 0, 20, 1, "%");
+        settingToggle(g, "autoTrade", "Auto-buy and relist (private server only)", 0,
+                () -> value.autoTradeEnabled, () -> value.autoTradeEnabled = !value.autoTradeEnabled);
         settingToggle(g, "showHud", "Show deal panel", 0, () -> value.showHud, () -> value.showHud = !value.showHud);
-        help(g, "Compares matching listings on the currently visible Auction House page. Estimates exclude unknown server fees. Buying and relisting are always manual.");
+        help(g, "Auto-trading is locked to fuckthejailbreak.com. It buys only when the estimated resale price clears Minimum profit, then lists with /ah sell. A listing is not a guaranteed sale; check the server's confirmation screen and actual sale.");
     }
 
     private void drawAmethystSettings(GuiGraphics g) {
