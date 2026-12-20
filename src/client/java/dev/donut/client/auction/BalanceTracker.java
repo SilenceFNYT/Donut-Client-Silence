@@ -32,10 +32,7 @@ public final class BalanceTracker {
     public void tick(Minecraft client, boolean enabled) {
         if (!enabled || client.player == null || client.getCurrentServer() == null) return;
 
-        String address = client.getCurrentServer().ip == null
-                ? ""
-                : client.getCurrentServer().ip.toLowerCase(Locale.ROOT);
-        if (!address.contains("donutsmp")) return;
+        if (!AuctionHouseServerGuard.supportsBalanceTracking(client)) return;
 
         ticks++;
         if (ticks - lastRequest < REFRESH_TICKS || client.screen != null) return;
