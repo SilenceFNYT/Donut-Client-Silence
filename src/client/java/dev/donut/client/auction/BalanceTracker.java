@@ -40,7 +40,6 @@ public final class BalanceTracker {
         ticks++;
         if (ticks - lastRequest < REFRESH_TICKS || client.screen != null) return;
 
-        // Mark the request before sending it so the response can be matched immediately.
         markRequest();
         client.player.connection.sendCommand("bal");
         lastRequest = ticks;
@@ -73,20 +72,24 @@ public final class BalanceTracker {
         String text = message.replace('\u00A0', ' ').trim();
         if (text.isEmpty()) return;
 
-        Matcher matcher = LABELED_BALANCE.matcher(text);
-        if (!matcher.find()) matcher = DOLLAR_AMOUNT.matcher(text);
-        if (!matcher.find()) {
+        String amount = findAmount(LABELED_BALANCE, text);
+        if (amount == null) amount = findAmount(DOLLAR_AMOUNT, text);
+
+        if (amount == null) {
             // Some server formats return only the full number. Accept it only when
             // this message contains exactly one number and a /bal request is pending.
-            matcher = NUMBER.matcher(text);
-            if (!matcher.find()) return;
-            String amount = matcher.group(1);
-            if (matcher.find()) return;
-            updateBalance(amount);
-            return;
+            Matcher numbers = NUMBER.matcher(text);
+            if (!numbers.find()) return;
+            amount = numbers.group(1);
+            if (numbers.find()) return;
         }
 
-        updateBalance(matcher.group(1));
+        updateBalance(amount);
+    }
+
+    private static String findAmount(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     private void updateBalance(String amount) {
