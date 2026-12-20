@@ -29,6 +29,14 @@ public final class BalanceTracker {
         return balance;
     }
 
+    /** Requests a fresh balance after an automated transaction. */
+    public void requestNow(Minecraft client) {
+        if (client == null || client.player == null || !AuctionHouseServerGuard.supportsBalanceTracking(client)) return;
+        markRequest();
+        lastRequest = ticks;
+        client.player.connection.sendCommand("bal");
+    }
+
     public void tick(Minecraft client, boolean enabled) {
         if (!enabled || client.player == null || client.getCurrentServer() == null) return;
 
